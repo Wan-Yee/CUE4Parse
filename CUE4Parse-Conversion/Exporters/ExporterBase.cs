@@ -13,6 +13,7 @@ public interface IExporter
     public string ObjectName { get; }
     public string ObjectPath { get; }
     public string ClassName { get; }
+    public string DeduplicationKey => ObjectPath;
 
     public Task<ExportResult> ExportAsync(CancellationToken ct = default);
 }
@@ -36,6 +37,7 @@ public abstract class ExporterBase : IExporter
     /// </summary>
     public string? OutputFolderOverride { get; set; }
     public string? OutputFileNameOverride { get; set; }
+    public string DeduplicationKey => BuildDeduplicationKey();
 
     protected internal ILogger Log { get; }
 
@@ -170,6 +172,24 @@ public abstract class ExporterBase : IExporter
         ).Replace(sep, '/');
 
         return (rel.StartsWith("./") || rel.StartsWith("../") ? rel : "./" + rel) + "." + extension;
+    }
+
+    private string BuildDeduplicationKey()
+    {
+        if (string.IsNullOrWhiteSpace(OutputFolderOverride))
+            return ObjectPath;
+
+        var normalizedFolder = OutputFolderOverride.Replace('\\', '/').Trim('/');
+        if (string.IsNullOrEmpty(normalizedFolder))
+            return ObjectPath;
+
+        if (string.IsNullOrWhiteSpace(OutputFileNameOverride))
+            return $"{ObjectPath}|{normalizedFolder}";
+
+        var normalizedFileName = OutputFileNameOverride.Replace('\\', '/').Trim('/');
+        return string.IsNullOrEmpty(normalizedFileName)
+            ? $"{ObjectPath}|{normalizedFolder}"
+            : $"{ObjectPath}|{normalizedFolder}|{normalizedFileName}";
     }
 
     public override bool Equals(object? obj) => obj is ExporterBase other && string.Equals(ObjectPath, other.ObjectPath, StringComparison.OrdinalIgnoreCase);

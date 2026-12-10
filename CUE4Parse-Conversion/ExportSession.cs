@@ -42,8 +42,8 @@ public sealed class ExportSession(Action<StreamingLevelFilterArgs, CancellationT
     private int _running;
     public bool IsRunning => Volatile.Read(ref _running) == 1;
 
-    private readonly ConcurrentQueue<IExporter> _roots = new();
-    private readonly ConcurrentDictionary<string, byte> _paths = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentQueue<(IExporter Exporter, string Key)> _roots = new();
+    private readonly ConcurrentDictionary<string, string> _paths = new(StringComparer.OrdinalIgnoreCase);
 
     public ExportSession Add(UObject export)
     {
@@ -71,11 +71,13 @@ public sealed class ExportSession(Action<StreamingLevelFilterArgs, CancellationT
 
     public ExportSession Add(ExporterBase exporter)
     {
-        // TODO: this prevents 2 exporters messing with the same file from being enqueued in the same run (e.g. MeshExporter / RawDataExporter)
-        if (!_paths.TryAdd(exporter.ObjectPath, 0)) return this;
+        // Scope deduplication by output destination when OutputFolderOverride is set so shared materials/textures
+        // are written into each grouped mesh folder, while identical destinations (e.g. shared Animations) stay deduplicated.
+        var key = exporter.DeduplicationKey;
+        if (!_paths.TryAdd(key, exporter.ObjectPath)) return this;
 
         exporter._session = this;
-        _roots.Enqueue(exporter);
+        _roots.Enqueue((exporter, key));
 
         Interlocked.Increment(ref _totalQueued);
         OnPropertyChanged(nameof(TotalQueued));
@@ -87,10 +89,31 @@ public sealed class ExportSession(Action<StreamingLevelFilterArgs, CancellationT
     public bool Remove(string objectPath)
     {
         // the exporter stays in _roots but we won't process it, it's fine because nothing actually relies on _roots.Count
-        if (IsRunning || !_paths.TryRemove(objectPath, out _))
+        if (IsRunning)
             return false;
 
-        Interlocked.Decrement(ref _totalQueued);
+        if (_paths.TryRemove(objectPath, out _))
+        {
+            Interlocked.Decrement(ref _totalQueued);
+            OnPropertyChanged(nameof(TotalQueued));
+            OnPropertyChanged(nameof(HasQueuedItems));
+            return true;
+        }
+
+        var removed = 0;
+        foreach (var entry in _paths)
+        {
+            if (string.Equals(entry.Value, objectPath, StringComparison.OrdinalIgnoreCase) &&
+                _paths.TryRemove(entry.Key, out _))
+            {
+                removed++;
+            }
+        }
+
+        if (removed == 0)
+            return false;
+
+        Interlocked.Add(ref _totalQueued, -removed);
         OnPropertyChanged(nameof(TotalQueued));
         OnPropertyChanged(nameof(HasQueuedItems));
         return true;
@@ -122,11 +145,11 @@ public sealed class ExportSession(Action<StreamingLevelFilterArgs, CancellationT
             while (true)
             {
                 current.Clear();
-                while (_roots.TryDequeue(out var exporter))
+                while (_roots.TryDequeue(out var entry))
                 {
                     ct.ThrowIfCancellationRequested();
-                    if (_paths.ContainsKey(exporter.ObjectPath)) // false = exporter was added but then manually removed
-                        current.Add(exporter);
+                    if (_paths.ContainsKey(entry.Key)) // false = exporter was added but then manually removed
+                        current.Add(entry.Exporter);
                 }
                 if (current.Count == 0) break;
 
