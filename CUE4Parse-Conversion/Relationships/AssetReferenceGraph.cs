@@ -107,10 +107,25 @@ public sealed class AssetReferenceGraph
 
     public static string GetAssetName(string path)
     {
-        if (string.IsNullOrEmpty(path)) return string.Empty;
-        var leaf = path[(path.LastIndexOf('/') + 1)..];
+        if (string.IsNullOrWhiteSpace(path)) return string.Empty;
+        var normalized = path.Replace('\\', '/');
+        var colon = normalized.IndexOf(':');
+        if (colon > 0)
+        {
+            normalized = normalized[..colon];
+        }
+
+        var leaf = normalized[(normalized.LastIndexOf('/') + 1)..];
         var dot = leaf.LastIndexOf('.');
-        return dot >= 0 ? leaf[(dot + 1)..] : leaf;
+        if (dot < 0) return leaf;
+
+        var afterDot = leaf[(dot + 1)..];
+        if (AssetPathNormalizer.IsPackageFileExtension(afterDot) || string.IsNullOrEmpty(afterDot))
+        {
+            return leaf[..dot];
+        }
+
+        return afterDot;
     }
 }
 
