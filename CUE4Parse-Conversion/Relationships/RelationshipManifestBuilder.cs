@@ -91,6 +91,12 @@ public static class RelationshipManifestBuilder
                 skeleton_asset_path = animSkeletonPath,
                 skeleton_group = animSkeletonGroup,
                 exported_psa_path = SelectPrimaryAnimationFile(animFiles),
+                is_additive = animation?.IsAdditive ?? false,
+                additive_anim_type = animation?.AdditiveAnimType,
+                is_valid_additive = animation?.IsValidAdditive,
+                is_broken_additive = animation?.IsBrokenAdditive ?? false,
+                contains_additive_segment = animation?.ContainsAdditiveSegment ?? false,
+                is_aim_offset_sample = animation?.IsAimOffsetSample ?? false,
                 relationship_level = ToManifestLevel(relationship.RelationshipLevel),
                 evidence = relationship.Evidence.Select(e => new
                 {

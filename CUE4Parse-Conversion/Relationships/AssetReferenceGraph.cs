@@ -31,14 +31,33 @@ public sealed class AssetReferenceGraph
     public void AddNode(string assetPath, string assetType)
     {
         if (string.IsNullOrWhiteSpace(assetPath)) return;
-        if (_nodes.ContainsKey(assetPath)) return;
+        if (_nodes.TryGetValue(assetPath, out var existing))
+        {
+            if ((string.IsNullOrWhiteSpace(existing.AssetType) ||
+                 existing.AssetType.Equals("Unknown", StringComparison.OrdinalIgnoreCase)) &&
+                !string.IsNullOrWhiteSpace(assetType) &&
+                !assetType.Equals("Unknown", StringComparison.OrdinalIgnoreCase))
+            {
+                _nodes[assetPath] = new AssetNode
+                {
+                    AssetPath = existing.AssetPath,
+                    AssetName = existing.AssetName,
+                    AssetType = assetType
+                };
+            }
+            return;
+        }
+
         _nodes[assetPath] = new AssetNode
         {
             AssetPath = assetPath,
             AssetName = GetAssetName(assetPath),
-            AssetType = assetType
+            AssetType = string.IsNullOrWhiteSpace(assetType) ? "Unknown" : assetType
         };
     }
+
+    public bool TryGetNode(string assetPath, out AssetNode? node) =>
+        _nodes.TryGetValue(assetPath, out node);
 
     public void AddEdge(AssetEdge edge)
     {

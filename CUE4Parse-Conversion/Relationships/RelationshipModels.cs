@@ -65,6 +65,17 @@ public sealed class AnimationMetadata
     public List<string> References { get; } = [];
     public List<string> ReferencedBy { get; } = [];
     public List<string> TrackBoneNames { get; } = [];
+    public bool IsAdditive { get; set; }
+    public string? AdditiveAnimType { get; set; }
+    public string? RefPoseType { get; set; }
+    public string? RefPoseSeq { get; set; }
+    public int? RefFrameIndex { get; set; }
+    public bool? IsValidAdditive { get; set; }
+    public bool GameStripAdditiveRefPose { get; set; }
+    public bool ContainsAdditiveSegment { get; set; }
+    public bool ContainsBrokenAdditiveSegment { get; set; }
+    public bool IsAimOffsetSample { get; set; }
+    public bool IsBrokenAdditive => (IsAdditive && IsValidAdditive != true) || ContainsBrokenAdditiveSegment;
     public string ExtractionStatus { get; set; } = "partial";
 }
 

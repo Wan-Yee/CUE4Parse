@@ -9,6 +9,7 @@ public enum AnimationExportDecisionKind
     SkippedIncompatibleSkeleton,
     SkippedByRelationshipMode,
     FilteredAnimMontage,
+    SkippedBrokenAdditive,
     SkippedMissingMetadata,
     SkippedLoadFailed,
     DeduplicatedAlreadyQueued
@@ -83,6 +84,12 @@ public static class RelationshipExportPolicy
         {
             return (false, AnimationExportDecisionKind.SkippedMissingMetadata,
                 "animation_metadata_missing");
+        }
+
+        if (animationMetadata.IsBrokenAdditive)
+        {
+            return (false, AnimationExportDecisionKind.SkippedBrokenAdditive,
+                $"broken_additive=true; additive_type={animationMetadata.AdditiveAnimType ?? "unknown"}; ref_pose_type={animationMetadata.RefPoseType ?? "unknown"}; is_valid_additive={animationMetadata.IsValidAdditive?.ToString() ?? "null"}; contains_broken_segment={animationMetadata.ContainsBrokenAdditiveSegment}");
         }
 
         return (true, AnimationExportDecisionKind.Export, "selected");
